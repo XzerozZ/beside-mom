@@ -1,8 +1,9 @@
 "use client";
+import { useLocalStorageValue } from "@/app/hooks/useLocalStorageValue";
 import { API_URL } from "@/config/config";
 
 import React, { useEffect } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import FormCard from "@/app/component/FormCard";
 import { Quiz, HistoryData } from "@/app/interface";
 import Swal from "sweetalert2";
@@ -12,20 +13,14 @@ import ProgressBar from "@/app/component/progressbar"; // Adjust the path as nec
 import Chatbot from "@/app/component/chatbot";
 import { useSearchParams } from "next/navigation";
 const PageFormPhase = () => {
+  const router = useRouter();
   const { name } = useParams();
   const { phase } = useParams();
-  const [babyId, setBabyId] = React.useState<string | null>(null);
-  const [token, setToken] = React.useState<string | null>(null);
-  const [showChat, setShowChat] = React.useState<boolean>(false);
   const searchParams = useSearchParams();
+  const babyId = searchParams.get("babyid");
+  const token = useLocalStorageValue("token");
+  const [showChat, setShowChat] = React.useState<boolean>(false);
 
-  // Extract babyId and token safely in useEffect
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      setBabyId(searchParams.get("babyid"));
-      setToken(localStorage.getItem("token"));
-    }
-  }, [searchParams]);
   // Decode the name parameter
   const getDecodedName = (name: string | undefined) => {
     const safeDecode = (text: string) => {
@@ -52,7 +47,7 @@ const PageFormPhase = () => {
   const [quizHistoryData4, setQuizHistoryData4] = React.useState<Quiz[]>();
   const [quizHistoryData5, setQuizHistoryData5] = React.useState<Quiz[]>();
 
-  const fetchQuizData = async (
+  const fetchQuizData = React.useCallback(async (
     token: string,
     babyid: string,
     phase: number
@@ -74,7 +69,7 @@ const PageFormPhase = () => {
           confirmButtonText: "OK",
           confirmButtonColor: "#B36868",
         });
-        window.location.href = "/auth/login";
+        router.replace("/auth/login");
         throw new Error("Network response was not ok");
       }
       const data = await response.json();
@@ -82,7 +77,7 @@ const PageFormPhase = () => {
     } catch (error) {
       console.error("Error fetching data:", error);
     }
-  };
+  }, [router]);
 
   const resultArrayQuiz = quizHistory
     ? Object.entries(quizHistory).map(([key, value]) => {
@@ -129,7 +124,7 @@ const PageFormPhase = () => {
                 confirmButtonColor: "#B36868",
               });
               if (typeof window !== "undefined") {
-                window.location.href = "/auth/login";
+                router.replace("/auth/login");
               }
               return;
             }
@@ -156,7 +151,7 @@ const PageFormPhase = () => {
           confirmButtonColor: "#B36868",
         });
         if (typeof window !== "undefined") {
-          window.location.href = "/auth/login";
+          router.replace("/auth/login");
         }
         return;
       }
@@ -172,22 +167,16 @@ const PageFormPhase = () => {
       setLoading(false);
     };
 
-    // Only fetch data when we have both token and babyId
-    if (token !== null && babyId !== null) {
-      if (token && babyId) {
-        fetchData();
-      } else {
-        // Either token or babyId is empty, handle accordingly
-        setLoading(false);
-        if (!token && typeof window !== "undefined") {
-          window.location.href = "/auth/login";
-        }
-      }
+    if (token === undefined) return;
+    if (!token) {
+      router.replace("/auth/login");
+      return;
     }
-    // If token or babyId is null, we're still waiting for them to load
-  }, [token, babyId, decodedPhase]);
+    if (!babyId) return;
+    void fetchData();
+  }, [token, babyId, decodedPhase, fetchQuizData, router]);
 
-  if (loading) {
+  if (loading && babyId !== "") {
     return (
       <div className="flex justify-center items-center h-screen mt-[-160px] max-sm:mt-[-112px]">
         <div className="loader"></div>
@@ -243,9 +232,9 @@ const PageFormPhase = () => {
                       if (item.solution_status === "ผ่าน") {
                         alert("คุณได้ทำแบบประเมินนี้แล้ว");
                       } else {
-                        window.location.href = `/form/${decodedName}/${decodedPhase}/${
+                        router.push(`/form/${decodedName}/${decodedPhase}/${
                           index + 1
-                        }/${quizId}?babyid=${babyId}`;
+                        }/${quizId}?babyid=${babyId}`);
                       }
                     }}
                     className="w-full text-left"

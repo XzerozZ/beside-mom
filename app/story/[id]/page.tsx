@@ -1,9 +1,10 @@
 "use client";
+import { useLocalStorageValue } from "@/app/hooks/useLocalStorageValue";
 import { API_URL } from "@/config/config";
 
 import React, { useEffect } from "react";
 import { Card } from "../../component/card";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { VideoClip } from "@/app/interface";
 // import Image from "next/image";
 import Swal from "sweetalert2";
@@ -12,12 +13,13 @@ import Navbar from "../../component/navbar";
 import Chatbot from "../../component/chatbot";
 
 const PageStoryId = () => {
+  const router = useRouter();
   const param = useParams();
   const [like, setLike] = React.useState<boolean>();
   const [isToggle, setIsToggle] = React.useState(false);
   const [video, setVideo] = React.useState<VideoClip>();
   const [videos, setVideos] = React.useState<VideoClip[]>([]);
-  const token = localStorage.getItem("token");
+  const token = useLocalStorageValue("token");
   const [showChat, setShowChat] = React.useState<boolean>(false);
 
   const fetchVideos = async (token: string) => {
@@ -125,57 +127,58 @@ const PageStoryId = () => {
       });
       if (res.status === 200) {
         const data = await res.json();
-        if (data.result == "true") {
-          setLike(true);
-        } else if (data.result == "false") {
-          setLike(false);
-        }
-      } else {
-        return false;
+        if (data.result === "true") return true;
+        if (data.result === "false") return false;
       }
     } catch (error) {
       console.error("An error occurred while checking like status:", error);
-      return false;
     }
   };
 
   const formattedDate = formatDate(video?.publish_at || "");
   useEffect(() => {
-    if (video?.id && token) {
-      checkLike(video.id, token);
-    }
-  }, [video?.id, token, like]);
+    if (!video?.id || !token) return;
+
+    let active = true;
+    void checkLike(video.id, token).then((result) => {
+      if (active && result !== undefined) setLike(result);
+    });
+    return () => {
+      active = false;
+    };
+  }, [video?.id, token]);
 
   const [loading, setLoading] = React.useState<boolean>(true);
 
   useEffect(() => {
-    const fetchData = async () => {
-      const token = localStorage.getItem("token");
+    if (token === undefined) return;
+
+    let active = true;
+    const load = async () => {
       if (!token) {
-        console.error("Token is missing. Please log in.");
         await Swal.fire({
           title: "Please login again your token is expired!",
           icon: "error",
           showCancelButton: false,
           confirmButtonText: "OK",
         });
-        window.location.href = "/auth/login";
+        if (active) router.replace("/auth/login");
         return;
       }
-    };
-    if (token) {
       if (param.id) {
-        fetchVideo(param.id.toString(), token || "");
-        fetchVideos(token || "");
+        await Promise.all([fetchVideo(param.id.toString(), token), fetchVideos(token)]);
+      } else {
+        console.error("Invalid or missing parameter: id");
       }
-    } else {
-      console.error("Invalid or missing parameter: id");
-    }
-    setLoading(false);
-    // console.log("video", like);
+    };
+    void load().then(() => {
+      if (active) setLoading(false);
+    });
 
-    fetchData();
-  }, [token, param.id, like]);
+    return () => {
+      active = false;
+    };
+  }, [token, param.id, like, router]);
 
   if (loading) {
     return (

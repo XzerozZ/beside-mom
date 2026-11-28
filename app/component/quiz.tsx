@@ -1,4 +1,5 @@
 "use client";
+import { useLocalStorageValue } from "@/app/hooks/useLocalStorageValue";
 import { API_URL } from "@/config/config";
 
 import React, { useEffect } from "react";
@@ -31,7 +32,24 @@ const QuizForm: React.FC<{
 
   // const isAnswered = history[Number(param)-1]?.answer;
 
-  const [isAnswered, setIsAnswered] = React.useState<boolean | null>(null);
+  const savedAnswers = useLocalStorageValue("quizAnswers");
+  const questionKey = [useParam.phase, useParam.category, index].join("/");
+  const [selectedAnswer, setSelectedAnswer] = React.useState<{
+    questionKey: string;
+    answer: boolean;
+  }>();
+  const previousAnswer = React.useMemo(() => {
+    try {
+      const answers = JSON.parse(savedAnswers ?? "[]");
+      const answer = Array.isArray(answers) ? answers[Number(index) - 1] : null;
+      return typeof answer === "boolean" ? answer : null;
+    } catch {
+      return null;
+    }
+  }, [savedAnswers, index]);
+  const isAnswered = selectedAnswer?.questionKey === questionKey
+    ? selectedAnswer.answer
+    : previousAnswer;
 
   const [quiz, setQuiz] = React.useState<Quiz>();
   // const [quizNex, setQuizNext] = React.useState<boolean>(false);
@@ -55,7 +73,7 @@ const QuizForm: React.FC<{
         throw new Error("Failed to fetch quiz data");
       }
       const data = await response.json();
-      setQuiz(data.result);
+      return data.result as Quiz;
     } catch (error) {
       console.error("Error fetching quiz data:", error);
     }
@@ -155,42 +173,25 @@ const QuizForm: React.FC<{
 
   useEffect(() => {
     const token = localStorage.getItem("token");
-    if (token && index) {
-      fetchQuizById(
-        Number(index),
-        token,
-        Number(useParam.phase),
-        Number(useParam.category)
-      );
-    } else {
-      console.error("Token not found in local storage");
-    }
+    if (!token || !index) return;
 
-    const storedAnswers = JSON.parse(
-      localStorage.getItem("quizAnswers") || "[]"
-    );
-    const previousAnswer = storedAnswers[Number(index) - 1];
-    if (previousAnswer !== null && previousAnswer !== undefined) {
-      setIsAnswered(previousAnswer);
-    }
-    // try {
-    //   fetchQuizByIdInNext(Number(index), localStorage.getItem("key") || "",Number(useParam.phase),Number(useParam.category));
-    // } catch  {
-    //   console.log("hello");
-    // }
+    let active = true;
+    void fetchQuizById(
+      Number(index),
+      token,
+      Number(useParam.phase),
+      Number(useParam.category)
+    ).then((result) => {
+      if (active && result) setQuiz(result);
+    });
+
+    return () => {
+      active = false;
+    };
   }, [useParam.phase, useParam.category, index]);
 
   // Determine if this is the last quiz in the sequence
-  const isLastQuiz = React.useMemo(() => {
-    const phase = useParam.phase;
-    const category = useParam.category;
-    const quizIdsStr = localStorage.getItem(`No${phase}+${category}`);
-    if (quizIdsStr && quiz?.quiz_id) {
-      const quizIds = JSON.parse(quizIdsStr);
-      return quiz?.quiz_id === quizIds[quizIds.length - 1];
-    }
-    return false;
-  }, [quiz?.quiz_id, useParam.phase, useParam.category]);
+  const isLastQuiz = quiz?.quiz_id != null && quiz.quiz_id === quizIds.at(-1);
 
   // Check if props array is empty
   if (props.length === 0) {
@@ -235,7 +236,7 @@ const QuizForm: React.FC<{
                       checked={isAnswered === true}
                       className="accent-[#B36868]"
                       onChange={() => {
-                        setIsAnswered(true);
+                        setSelectedAnswer({ questionKey, answer: true });
                       }}
                     />
                     ผ่าน
@@ -248,7 +249,7 @@ const QuizForm: React.FC<{
                       checked={isAnswered === false}
                       className="accent-[#B36868]"
                       onChange={() => {
-                        setIsAnswered(false);
+                        setSelectedAnswer({ questionKey, answer: false });
                       }}
                     />
                     ไม่ผ่าน
@@ -371,13 +372,13 @@ const QuizForm: React.FC<{
                         confirmButtonText: "ตกลง",
                         confirmButtonColor: "#B36868",
                       }).then(() => {
-                        window.location.href = `/form/${useParam.name}/${useParam.phase}/${useParam.category}/${nextQuizId}?babyid=${babyId}`;
+                        router.push(`/form/${useParam.name}/${useParam.phase}/${useParam.category}/${nextQuizId}?babyid=${babyId}`);
                       });
                       return;
                     } else {
                       console.log("nextQuizId", nextQuizId);
                       console.log("navi", navigate);
-                      window.location.href = `/form/${useParam.name}/${useParam.phase}/${useParam.category}/${nextQuizId}?babyid=${babyId}`;
+                      router.push(`/form/${useParam.name}/${useParam.phase}/${useParam.category}/${nextQuizId}?babyid=${babyId}`);
                     }
                   }
                 }

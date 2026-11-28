@@ -1,4 +1,6 @@
 "use client";
+import { useRouter } from "next/navigation";
+import { useLocalStorageValue } from "@/app/hooks/useLocalStorageValue";
 import { API_URL } from "@/config/config";
 
 import React from "react";
@@ -9,19 +11,13 @@ import "@/app/component/css/loader.css";
 import Chatbot from "../../component/chatbot";
 
 const PageCalendarHistory = () => {
-  const [token, setToken] = React.useState<string | null>(null);
+  const router = useRouter();
+  const token = useLocalStorageValue("token");
   const [calendar, setCalendar] = React.useState<Appointment[]>();
   const [loading, setLoading] = React.useState<boolean>(true);
   const [showChat, setShowChat] = React.useState<boolean>(false);
 
-  // Fetch token from localStorage on client only
-  React.useEffect(() => {
-    if (typeof window !== "undefined") {
-      setToken(localStorage.getItem("token"));
-    }
-  }, []);
-
-  const fetchCalendar = async (token: string) => {
+  const fetchCalendar = React.useCallback(async (token: string) => {
     try {
       const res = await fetch(`${API_URL}/appoint`, {
         headers: {
@@ -40,12 +36,12 @@ const PageCalendarHistory = () => {
           confirmButtonText: "OK",
           confirmButtonColor: "#B36868",
         });
-        window.location.href = "/auth/login";
+        router.replace("/auth/login");
       }
     } catch (error) {
       console.error("An error occurred while fetching kid data:", error);
     }
-  };
+  }, [router]);
 
   React.useEffect(() => {
     const fetchData = async () => {
@@ -57,7 +53,7 @@ const PageCalendarHistory = () => {
           showCancelButton: false,
           confirmButtonText: "OK",
         });
-        window.location.href = "/auth/login";
+        router.replace("/auth/login");
         return;
       }
       fetchCalendar(token);
@@ -66,7 +62,7 @@ const PageCalendarHistory = () => {
     if (token) {
       fetchData();
     }
-  }, [token]);
+  }, [token, fetchCalendar, router]);
 
   if (loading) {
     return (

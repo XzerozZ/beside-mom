@@ -1,4 +1,6 @@
 "use client";
+import { useRouter } from "next/navigation";
+import { useLocalStorageValue } from "@/app/hooks/useLocalStorageValue";
 import { API_URL } from "@/config/config";
 
 import React from "react";
@@ -10,17 +12,11 @@ import Navbar from "../component/navbar";
 import Chatbot from "../component/chatbot";
 
 const PageStory = () => {
-  const [token, setToken] = React.useState<string | null>(null);
+  const router = useRouter();
+  const token = useLocalStorageValue("token");
   const [videos, setVideos] = React.useState<VideoClip[]>([]);
   const [loading, setLoading] = React.useState<boolean>(true);
   const [showChat, setShowChat] = React.useState<boolean>(false);
-
-  // Fetch token from localStorage on client only
-  React.useEffect(() => {
-    if (typeof window !== "undefined") {
-      setToken(localStorage.getItem("token"));
-    }
-  }, []);
 
   const fetchVideo = async (token: string) => {
     try {
@@ -50,7 +46,7 @@ const PageStory = () => {
           showCancelButton: false,
           confirmButtonText: "OK",
         });
-        window.location.href = "/auth/login";
+        router.replace("/auth/login");
         return;
       }
       fetchVideo(token);
@@ -59,7 +55,7 @@ const PageStory = () => {
     if (token) {
       fetchData();
     }
-  }, [token]);
+  }, [token, router]);
 
   if (loading) {
     return (

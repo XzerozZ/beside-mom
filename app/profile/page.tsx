@@ -1,4 +1,7 @@
 "use client";
+import { useRouter } from "next/navigation";
+import { useLogout } from "@/app/hooks/useLogout";
+import { useLocalStorageValue } from "@/app/hooks/useLocalStorageValue";
 import { API_URL } from "@/config/config";
 
 import React from "react";
@@ -8,18 +11,12 @@ import Swal from "sweetalert2";
 import "@/app/component/css/loader.css";
 
 const PageProfile = () => {
-  const [token, setToken] = React.useState<string | null>(null);
-  const [uid, setUid] = React.useState<string | null>(null);
+  const router = useRouter();
+  const logout = useLogout();
+  const token = useLocalStorageValue("token");
+  const uid = useLocalStorageValue("u_id");
   const [momData, setMomData] = React.useState<User>();
   const [loading, setLoading] = React.useState<boolean>(true);
-
-  // Fetch token and uid from localStorage on client only
-  React.useEffect(() => {
-    if (typeof window !== "undefined") {
-      setToken(localStorage.getItem("token"));
-      setUid(localStorage.getItem("u_id"));
-    }
-  }, []);
 
   const fetchMomData = async (id: string, key: string) => {
     const res = await fetch(`${API_URL}/user/info/${id}`, {
@@ -45,7 +42,7 @@ const PageProfile = () => {
           showCancelButton: false,
           confirmButtonText: "OK",
         });
-        window.location.href = "/auth/login";
+        router.replace("/auth/login");
         return;
       }
       if (token && uid) {
@@ -56,7 +53,7 @@ const PageProfile = () => {
     if (token && uid) {
       fetchData();
     }
-  }, [token, uid]);
+  }, [token, uid, router]);
 
   if (loading) {
     return (
@@ -101,11 +98,7 @@ const PageProfile = () => {
                   });
 
                   if (result.isConfirmed) {
-                    localStorage.removeItem("token");
-                    localStorage.removeItem("u_id");
-                    localStorage.removeItem("name");
-                    localStorage.removeItem("role");
-                    window.location.href = "/auth/login";
+                    logout();
                   }
                 }}
               >

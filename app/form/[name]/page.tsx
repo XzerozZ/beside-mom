@@ -1,9 +1,10 @@
 "use client";
+import { useLocalStorageValue } from "@/app/hooks/useLocalStorageValue";
 import { API_URL } from "@/config/config";
 
 import React, { useEffect } from "react";
 import FormComponent from "../../component/form";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { Evaluation } from "@/app/interface";
 import Swal from "sweetalert2";
 import "@/app/component/css/loader.css";
@@ -12,9 +13,10 @@ import Chatbot from "../../component/chatbot";
 import { useSearchParams } from "next/navigation";
 
 const PageForm = () => {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const babyId = searchParams.get("babyid");
-  const token = localStorage.getItem("token");
+  const token = useLocalStorageValue("token");
   const { name } = useParams();
   const [showChat, setShowChat] = React.useState<boolean>(false);
 
@@ -36,7 +38,7 @@ const PageForm = () => {
 
   const [evaluate, setEvaluate] = React.useState<Evaluation[]>();
 
-  const fetchPeriod = async (token: string, babyid: string) => {
+  const fetchPeriod = React.useCallback(async (token: string, babyid: string) => {
     try {
       const response = await fetch(`${API_URL}/evaluate/all/${babyid}`, {
         headers: {
@@ -51,7 +53,7 @@ const PageForm = () => {
           confirmButtonText: "OK",
           confirmButtonColor: "#B36868",
         });
-        window.location.href = "/auth/login";
+        router.replace("/auth/login");
         throw new Error("Failed to fetch data");
       }
       const data = await response.json();
@@ -60,31 +62,38 @@ const PageForm = () => {
       console.error("Error fetching data:", error);
       return null;
     }
-  };
+  }, [router]);
 
   const [loading, setLoading] = React.useState(true);
   useEffect(() => {
-    const fetchData = async () => {
-      const token = localStorage.getItem("token");
+    if (token === undefined) return;
+
+    let active = true;
+    const load = async () => {
       if (!token) {
-        console.error("Token is missing. Please log in.");
         await Swal.fire({
           title: "Please login again your token is expired!",
           icon: "error",
           showCancelButton: false,
           confirmButtonText: "OK",
         });
-        window.location.href = "/auth/login";
+        if (active) router.replace("/auth/login");
         return;
       }
+      if (babyId !== null) {
+        await fetchPeriod(token, babyId);
+      } else {
+        console.error("Invalid or missing parameter: id");
+      }
     };
-    fetchData();
-    if (token && typeof babyId === "string") {
-      fetchPeriod(token!, babyId!);
-    } else {
-    }
-    setLoading(false);
-  }, [token, babyId]);
+    void load().then(() => {
+      if (active) setLoading(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [token, babyId, fetchPeriod, router]);
 
   if (loading) {
     return (

@@ -1,4 +1,5 @@
 "use client";
+import { useLocalStorageValue } from "@/app/hooks/useLocalStorageValue";
 import { API_URL } from "@/config/config";
 
 import React, { useEffect } from "react";
@@ -9,18 +10,19 @@ import WeightChart from "../../component/graph/WeightChart";
 import LengthChart from "../../component/graph/LengthChart";
 import WeigthLengthGrowth from "../../component/graph/WeightLengthChart";
 import { KidProfile } from "@/app/interface";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { GrowthRecord } from "@/app/interface";
 import Swal from "sweetalert2";
 import "@/app/component/css/loader.css";
 import Chatbot from "../../component/chatbot";
 const PageBabyId = () => {
+  const router = useRouter();
   const param = useParams();
-  const token = localStorage.getItem("token");
+  const token = useLocalStorageValue("token");
   const [kidData, setKidData] = React.useState<KidProfile>();
   const [graphData, setGraphData] = React.useState<GrowthRecord[]>();
   const [showChat, setShowChat] = React.useState<boolean>(false);
-  const fetchKidData = async (id: string, token: string) => {
+  const fetchKidData = React.useCallback(async (id: string, token: string) => {
     try {
       const res = await fetch(`${API_URL}/kid/${id}`, {
         headers: {
@@ -39,13 +41,13 @@ const PageBabyId = () => {
           confirmButtonText: "OK",
           confirmButtonColor: "#B36868",
         });
-        window.location.href = "/auth/login";
+        router.replace("/auth/login");
       }
     } catch (error) {
       console.error("An error occurred while fetching kid data:", error);
     }
-  };
-  const fetchGraphKid = async (id: string, token: string) => {
+  }, [router]);
+  const fetchGraphKid = React.useCallback(async (id: string, token: string) => {
     try {
       const res = await fetch(`${API_URL}/growth/kid/${id}/summary`, {
         headers: {
@@ -66,12 +68,12 @@ const PageBabyId = () => {
           confirmButtonText: "OK",
           confirmButtonColor: "#B36868",
         });
-        window.location.href = "/auth/login";
+        router.replace("/auth/login");
       }
     } catch (error) {
       console.error("An error occurred while fetching graph data:", error);
     }
-  };
+  }, [router]);
 
   const formatDate = (dateString?: string): string => {
     if (!dateString) return "-";
@@ -85,33 +87,34 @@ const PageBabyId = () => {
   const [loading, setLoading] = React.useState<boolean>(true);
 
   useEffect(() => {
-    const fetchData = async () => {
-      const token = localStorage.getItem("token");
+    if (token === undefined) return;
+
+    let active = true;
+    const load = async () => {
       if (!token) {
-        console.error("Token is missing. Please log in.");
         await Swal.fire({
           title: "Please login again your token is expired!",
           icon: "error",
           showCancelButton: false,
           confirmButtonText: "OK",
         });
-        window.location.href = "/auth/login";
+        if (active) router.replace("/auth/login");
         return;
       }
-    };
-    fetchData();
-    if (token) {
       if (typeof param.id === "string") {
-        fetchKidData(param.id, token!);
-        fetchGraphKid(param.id, token!);
+        await Promise.all([fetchKidData(param.id, token), fetchGraphKid(param.id, token)]);
       } else {
         console.error("Invalid or missing parameter: id");
       }
-    } else {
-      console.error("Invalid or missing parameter: id");
-    }
-    setLoading(false);
-  }, [token, param.id]);
+    };
+    void load().then(() => {
+      if (active) setLoading(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [token, param.id, fetchKidData, fetchGraphKid, router]);
 
   if (loading) {
     return (
@@ -233,7 +236,7 @@ const PageBabyId = () => {
                 title="เพิ่มข้อมูล"
                 textSize="text-[15px] font-bold"
                 onClick={() => {
-                  window.location.href = `/baby/1/edit?babyid=${param.id}`;
+                  router.push(`/baby/1/edit?babyid=${param.id}`);
                 }}
               />
             </div>

@@ -1,4 +1,5 @@
 "use client";
+import { useLocalStorageValue } from "@/app/hooks/useLocalStorageValue";
 import { API_URL } from "@/config/config";
 
 import React, { useEffect } from "react";
@@ -8,10 +9,11 @@ import { GrowthEdit } from "@/app/interface";
 import Swal from "sweetalert2";
 import "@/app/component/css/loader.css";
 import Chatbot from "@/app/component/chatbot";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 
 const PageBabyEdit = () => {
-  const token = localStorage.getItem("token");
+  const router = useRouter();
+  const token = useLocalStorageValue("token");
   const searchParams = useSearchParams();
   const babyId = searchParams.get("babyid");
   const [showChat, setShowChat] = React.useState<boolean>(false);
@@ -83,30 +85,34 @@ const PageBabyEdit = () => {
   const [loading, setLoading] = React.useState<boolean>(true);
 
   useEffect(() => {
-    const fetchData = async () => {
-      const token = localStorage.getItem("token");
+    if (token === undefined) return;
+
+    let active = true;
+    const load = async () => {
       if (!token) {
-        console.error("Token is missing. Please log in.");
         await Swal.fire({
           title: "Please login again your token is expired!",
           icon: "error",
           showCancelButton: false,
           confirmButtonText: "OK",
         });
-        window.location.href = "/auth/login";
+        if (active) router.replace("/auth/login");
         return;
       }
+      if (babyId) {
+        await fetchBabyData(token, babyId);
+      } else {
+        console.error("Invalid or missing parameter: id");
+      }
     };
-    fetchData();
-    if (token) {
-      fetchBabyData(token!, babyId!);
-    } else {
-      console.error("Invalid or missing parameter: id");
-    }
-    setLoading(false);
+    void load().then(() => {
+      if (active) setLoading(false);
+    });
 
-    fetchData();
-  }, [token, babyId]);
+    return () => {
+      active = false;
+    };
+  }, [token, babyId, router]);
 
   if (loading) {
     return (

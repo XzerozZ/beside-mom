@@ -1,14 +1,17 @@
 "use client";
+import { useLogout } from "@/app/hooks/useLogout";
 import { API_URL } from "@/config/config";
 
 import React from "react";
 import Image from "next/image";
 import Swal from "sweetalert2";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { User } from "../interface";
 
 const Navbar = () => {
+  const router = useRouter();
+  const logout = useLogout();
   const pathname = usePathname();
   const [showDropdown, setShowDropdown] = React.useState(false);
   const [momData, setMomData] = React.useState<User>();
@@ -44,13 +47,13 @@ const Navbar = () => {
           showCancelButton: false,
           confirmButtonText: "OK",
         });
-        window.location.href = "/auth/login";
+        router.replace("/auth/login");
         return;
       }
       fetchMomData(uid, token);
     };
     fetchData();
-  }, []);
+  }, [router]);
   return (
     <nav className="bg-[#FFC6CF] flex justify-center fixed top-0 left-0 w-full z-999">
       <div className="flex flex-row justify-between h-[80px] w-[1312px] items-center max-xl:w-[770px] max-sm:w-[324px]">
@@ -168,12 +171,7 @@ const Navbar = () => {
                         });
 
                         if (result.isConfirmed) {
-                          localStorage.removeItem("token");
-                          localStorage.removeItem("u_id");
-                          localStorage.removeItem("name");
-                          localStorage.removeItem("role");
-                          localStorage.removeItem("chatMessages");
-                          window.location.href = "/auth/login";
+                          logout();
                         }
                       }}
                     >
@@ -293,12 +291,7 @@ const Navbar = () => {
                   });
 
                   if (result.isConfirmed) {
-                    localStorage.removeItem("token");
-                    localStorage.removeItem("u_id");
-                    localStorage.removeItem("name");
-                    localStorage.removeItem("role");
-                    localStorage.removeItem("chatMessages");
-                    window.location.href = "/auth/login";
+                    logout();
                   }
                 }}
               >
