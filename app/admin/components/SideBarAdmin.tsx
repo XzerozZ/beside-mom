@@ -1,12 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useLogout } from "@/app/hooks/useLogout";
+import { useLocalStorageValue } from "@/app/hooks/useLocalStorageValue";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { SidebarProps, MenuItem } from "../types";
 import Swal from "sweetalert2";
 
 const Sidebar = ({ selectedItem }: SidebarProps) => {
+  const logout = useLogout();
   const router = useRouter();
   const [activeMenu, setActiveMenu] = useState(selectedItem);
   const profileImageUrl =
@@ -21,14 +24,7 @@ const Sidebar = ({ selectedItem }: SidebarProps) => {
     // { id: 6, label: "ข้อมูลติดต่อกับพยาบาล" },
     { id: 7, label: "แบบประเมินพัฒนาการ" },
   ];
-  const [adminname, setAdminname] = useState("Admin");
-
-  useEffect(() => {
-    const storedName = localStorage.getItem("name");
-    if (storedName) {
-      setAdminname(storedName);
-    }
-  }, []);
+  const adminname = useLocalStorageValue("name") || "Admin";
 
   return (
     <div className="w-64 bg-white h-screen flex flex-col sticky top-0">
@@ -270,11 +266,7 @@ const Sidebar = ({ selectedItem }: SidebarProps) => {
               });
 
               if (result.isConfirmed) {
-                localStorage.removeItem("token");
-                localStorage.removeItem("u_id");
-                localStorage.removeItem("name");
-                localStorage.removeItem("role");
-                window.location.href = "/auth/login";
+                logout();
               }
             }}
             className="flex items-center w-full px-2 py-3 text-neutral05 hover:bg-gray-100 transition-colors rounded-md"

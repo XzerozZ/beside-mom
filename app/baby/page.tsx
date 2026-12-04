@@ -1,4 +1,5 @@
 "use client";
+import { useLocalStorageValue } from "@/app/hooks/useLocalStorageValue";
 import { API_URL } from "@/config/config";
 
 import React, { useEffect, useRef, useState } from "react";
@@ -6,28 +7,19 @@ import Image from "next/image";
 import { BabyCard } from "../component/babycard";
 import { User } from "@/app/interface";
 import { IoPencilSharp } from "react-icons/io5";
-import Swal from "sweetalert2";
 import "@/app/component/css/loader.css";
 import Navbar from "../component/navbar";
 import Chatbot from "../component/chatbot";
 
 const PageBaby = () => {
-  const [token, setToken] = useState<string | null>(null);
-  const [uid, setUid] = useState<string | null>(null);
+  const token = useLocalStorageValue("token");
+  const uid = useLocalStorageValue("u_id");
   const [momData, setMomData] = React.useState<User>();
   const [isPopupOpen, setIsPopupOpen] = React.useState(false);
   const [loading, setLoading] = React.useState<boolean>(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const [showChat, setShowChat] = useState<boolean>(false);
-
-  // Fetch token and uid from localStorage on client only
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      setToken(localStorage.getItem("token"));
-      setUid(localStorage.getItem("u_id"));
-    }
-  }, []);
 
   const fetchMomData = async (id: string, key: string) => {
     const res = await fetch(`${API_URL}/user/info/${id}`, {
@@ -37,7 +29,7 @@ const PageBaby = () => {
     });
     if (res.status === 200) {
       const data = await res.json();
-      setMomData(data.result);
+      return data.result as User;
     } else {
       console.error("Failed to fetch mom data");
     }
@@ -89,24 +81,21 @@ const PageBaby = () => {
   };
 
   useEffect(() => {
-    const fetchData = async () => {
-      if (!token) {
-        console.error("Token is missing. Please log in.");
-        await Swal.fire({
-          title: "Please login again your token is expired!",
-          icon: "error",
-          showCancelButton: false,
-          confirmButtonText: "OK",
-        });
-        window.location.href = "/auth/login";
-        return;
-      }
+    if (!token || !uid) return;
+
+    let active = true;
+    void fetchMomData(uid, token)
+      .then((result) => {
+        if (active && result) setMomData(result);
+      })
+      .catch((error) => console.error("Failed to fetch mom data:", error))
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
     };
-    if (token && uid) {
-      fetchData();
-      fetchMomData(uid, token);
-      setLoading(false);
-    }
   }, [token, uid]);
 
   if (loading) {

@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { API_URL } from "@/config/config";
 
 import React from "react";
@@ -7,6 +8,7 @@ import { ButtonComponents } from "../../component/button";
 import Swal from "sweetalert2";
 
 const PageCP = () => {
+  const router = useRouter();
   const [password, setPassword] = React.useState("");
   const handleChangePassword = async () => {
     const formData = new FormData();
@@ -27,7 +29,7 @@ const PageCP = () => {
           icon: "success",
           timer: 3000,
         });
-        window.location.href = "/auth/login";
+        router.push("/auth/login");
       } else {
         Swal.fire({
           title: "Failed to change password",

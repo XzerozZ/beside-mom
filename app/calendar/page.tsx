@@ -1,4 +1,6 @@
 "use client";
+import { useRouter } from "next/navigation";
+import { useLocalStorageValue } from "@/app/hooks/useLocalStorageValue";
 import { API_URL } from "@/config/config";
 
 import React from "react";
@@ -10,19 +12,13 @@ import { ButtonComponents } from "../component/button";
 import Chatbot from "../component/chatbot";
 
 const PageCalendar = () => {
+  const router = useRouter();
   const [calendar, setCalendar] = React.useState<Appointment[]>();
-  const [token, setToken] = React.useState<string | null>(null);
+  const token = useLocalStorageValue("token");
   const [loading, setLoading] = React.useState<boolean>(true);
   const [showChat, setShowChat] = React.useState<boolean>(false);
 
-  // Fetch token from localStorage on client only
-  React.useEffect(() => {
-    if (typeof window !== "undefined") {
-      setToken(localStorage.getItem("token"));
-    }
-  }, []);
-
-  const fetchCalendar = async (token: string) => {
+  const fetchCalendar = React.useCallback(async (token: string) => {
     try {
       const res = await fetch(`${API_URL}/appoint/history/progress`, {
         headers: {
@@ -41,12 +37,12 @@ const PageCalendar = () => {
           confirmButtonText: "OK",
           confirmButtonColor: "#B36868",
         });
-        window.location.href = "/auth/login";
+        router.replace("/auth/login");
       }
     } catch (error) {
       console.error("An error occurred while fetching kid data:", error);
     }
-  };
+  }, [router]);
 
   React.useEffect(() => {
     const fetchData = async () => {
@@ -58,7 +54,7 @@ const PageCalendar = () => {
           showCancelButton: false,
           confirmButtonText: "OK",
         });
-        window.location.href = "/auth/login";
+        router.replace("/auth/login");
         return;
       }
       fetchCalendar(token);
@@ -67,7 +63,7 @@ const PageCalendar = () => {
     if (token) {
       fetchData();
     }
-  }, [token]);
+  }, [token, fetchCalendar, router]);
 
   if (loading) {
     return (
@@ -86,7 +82,7 @@ const PageCalendar = () => {
                 <ButtonComponents
                   title="ดูประวัติการนัดหมาย"
                   onClick={() => {
-                    window.location.href = "/calendar/history";
+                    router.push("/calendar/history");
                   }}
                 />
               </div>

@@ -3,19 +3,20 @@ import { API_URL } from "@/config/config";
 
 import React, { useEffect } from "react";
 import Image from "next/image";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { CareItem } from "@/app/interface";
 import "@/app/component/css/loader.css";
 import Swal from "sweetalert2";
 import Chatbot from "@/app/component/chatbot";
 
 const Page = () => {
+  const router = useRouter();
   const param = useParams();
   const token = localStorage.getItem("token");
   const [care, setCare] = React.useState<CareItem>();
   const [showChat, setShowChat] = React.useState<boolean>(false);
 
-  const fetchCare = async (id: string, token: string) => {
+  const fetchCare = React.useCallback(async (id: string, token: string) => {
     try {
       const res = await fetch(`${API_URL}/care/${id}`, {
         headers: {
@@ -34,12 +35,12 @@ const Page = () => {
           confirmButtonText: "OK",
           confirmButtonColor: "#B36868",
         });
-        window.location.href = "/auth/login";
+        router.replace("/auth/login");
       }
     } catch (error) {
       console.error("An error occurred while fetching care data:", error);
     }
-  };
+  }, [router]);
 
   const [loading, setLoading] = React.useState<boolean>(true);
 
@@ -53,7 +54,7 @@ const Page = () => {
           showCancelButton: false,
           confirmButtonText: "OK",
         });
-        window.location.href = "/auth/login";
+        router.replace("/auth/login");
         return;
       }
       if (param.id && typeof param.id === "string") {
@@ -65,7 +66,7 @@ const Page = () => {
     };
 
     fetchData();
-  }, [token, param.id]);
+  }, [token, param.id, fetchCare, router]);
 
   if (loading) {
     return (

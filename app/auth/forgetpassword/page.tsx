@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { API_URL } from "@/config/config";
 
 import React from "react";
@@ -7,6 +8,7 @@ import { ButtonComponents } from "../../component/button";
 import Swal from "sweetalert2";
 
 const PageFP = () => {
+  const router = useRouter();
   const [email, setEmail] = React.useState("");
   const handleForgetPassword = async () => {
     localStorage.setItem("email", email);
@@ -24,7 +26,7 @@ const PageFP = () => {
           icon: "success",
           timer: 3000,
         });
-        window.location.href = "/auth/verify";
+        router.push("/auth/verify");
       } else {
         Swal.fire({
           title: "Failed to send password reset link",

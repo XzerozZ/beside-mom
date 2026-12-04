@@ -1,20 +1,22 @@
 "use client";
+import { useLocalStorageValue } from "@/app/hooks/useLocalStorageValue";
 import { API_URL } from "@/config/config";
 
 import React, { useEffect } from "react";
 import CalendarCard from "../../../component/calendarcard";
 import { Appointment } from "@/app/interface";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Swal from "sweetalert2";
 import "@/app/component/css/loader.css";
 import Chatbot from "../../../component/chatbot";
 
 const PageCalendarHistoryId = () => {
+  const router = useRouter();
   const param = useParams();
-  const token = localStorage.getItem("token");
+  const token = useLocalStorageValue("token");
   const [calendar, setCalendar] = React.useState<Appointment>();
   const [showChat, setShowChat] = React.useState<boolean>(false);
-  const fetchCalendar = async (id: string, token: string) => {
+  const fetchCalendar = React.useCallback(async (id: string, token: string) => {
     try {
       const res = await fetch(`${API_URL}/appoint/${id}`, {
         headers: {
@@ -33,40 +35,44 @@ const PageCalendarHistoryId = () => {
           confirmButtonText: "OK",
           confirmButtonColor: "#B36868",
         });
-        window.location.href = "/auth/login";
+        router.replace("/auth/login");
       }
     } catch (error) {
       console.error("An error occurred while fetching kid data:", error);
     }
-  };
+  }, [router]);
 
   const [loading, setLoading] = React.useState<boolean>(true);
 
   useEffect(() => {
-    const fetchData = async () => {
-      const token = localStorage.getItem("token");
+    if (token === undefined) return;
+
+    let active = true;
+    const load = async () => {
       if (!token) {
-        console.error("Token is missing. Please log in.");
         await Swal.fire({
           title: "Please login again your token is expired!",
           icon: "error",
           showCancelButton: false,
           confirmButtonText: "OK",
         });
-        window.location.href = "/auth/login";
+        if (active) router.replace("/auth/login");
         return;
       }
-    };
-    fetchData();
-    if (token) {
       if (typeof param.id === "string") {
-        fetchCalendar(param.id, token!);
+        await fetchCalendar(param.id, token);
+      } else {
+        console.error("Invalid or missing parameter: id");
       }
-    } else {
-      console.error("Invalid or missing parameter: id");
-    }
-    setLoading(false);
-  }, [token, param.id]);
+    };
+    void load().then(() => {
+      if (active) setLoading(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [token, param.id, fetchCalendar, router]);
 
   if (loading) {
     return (

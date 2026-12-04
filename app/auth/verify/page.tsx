@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { API_URL } from "@/config/config";
 
 import React from "react";
@@ -7,6 +8,7 @@ import { ButtonComponents } from "../../component/button";
 import Swal from "sweetalert2";
 
 const PageVerify = () => {
+  const router = useRouter();
   const [otp, setOTP] = React.useState("");
   const handleOTP = async () => {
     const formData = new FormData();
@@ -25,7 +27,7 @@ const PageVerify = () => {
           icon: "success",
           timer: 1000,
         });
-        window.location.href = "/auth/changepassword";
+        router.push("/auth/changepassword");
       } else {
         Swal.fire({
           title: "Failed to verify OTP",

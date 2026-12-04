@@ -1,7 +1,9 @@
 "use client";
+import { useRouter } from "next/navigation";
+import { useLocalStorageValue } from "@/app/hooks/useLocalStorageValue";
 import { API_URL } from "@/config/config";
 
-import React, { useEffect } from "react";
+import React from "react";
 import Image from "next/image";
 import { CardCare } from "../component/card";
 import { CareItem } from "@/app/interface";
@@ -10,20 +12,14 @@ import Swal from "sweetalert2";
 import Chatbot from "../component/chatbot";
 
 const PageCare = () => {
-  const [token, setToken] = React.useState<string | null>(null);
+  const router = useRouter();
+  const token = useLocalStorageValue("token");
   const [care, setCare] = React.useState<CareItem[]>();
   const [random, setRandom] = React.useState<number>(0);
   const [loading, setLoading] = React.useState<boolean>(true);
   const [showChat, setShowChat] = React.useState<boolean>(false);
 
-  // Fetch token from localStorage on client only
-  React.useEffect(() => {
-    if (typeof window !== "undefined") {
-      setToken(localStorage.getItem("token"));
-    }
-  }, []);
-
-  const fetchCare = async (token: string) => {
+  const fetchCare = React.useCallback(async (token: string) => {
     try {
       const response = await fetch(`${API_URL}/care`, {
         headers: {
@@ -38,14 +34,17 @@ const PageCare = () => {
           confirmButtonText: "OK",
           confirmButtonColor: "#B36868",
         });
-        window.location.href = "/auth/login";
+        router.replace("/auth/login");
       }
       const data = await response.json();
       setCare(data.result);
+      if (Array.isArray(data.result) && data.result.length > 0) {
+        setRandom(Math.floor(Math.random() * data.result.length));
+      }
     } catch (error) {
       console.error("Error fetching quiz data:", error);
     }
-  };
+  }, [router]);
 
   React.useEffect(() => {
     const fetchData = async () => {
@@ -57,7 +56,7 @@ const PageCare = () => {
           showCancelButton: false,
           confirmButtonText: "OK",
         });
-        window.location.href = "/auth/login";
+        router.replace("/auth/login");
         return;
       }
       fetchCare(token);
@@ -66,13 +65,7 @@ const PageCare = () => {
     if (token) {
       fetchData();
     }
-  }, [token]);
-
-  useEffect(() => {
-    if (care && care.length > 0) {
-      setRandom(Math.floor(Math.random() * care.length));
-    }
-  }, [care]);
+  }, [token, fetchCare, router]);
 
   if (loading) {
     return (

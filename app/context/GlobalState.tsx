@@ -1,7 +1,8 @@
 'use client'; // for Next.js App Router client components
 
-import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState, ReactNode, useEffect } from 'react';
 import { ChatMessage } from '../interface';
+import { useLocalStorageValue } from '@/app/hooks/useLocalStorageValue';
 
 // Define the global state type
 interface GlobalStateContextType {
@@ -18,8 +19,26 @@ export const GlobalStateContext = createContext<GlobalStateContextType | undefin
 
 // Provider component
 export const GlobalStateProvider = ({ children }: { children: ReactNode }) => {
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const savedMessages = useLocalStorageValue('chatMessages');
+  const initialMessages = useMemo<ChatMessage[]>(() => {
+    if (!savedMessages) return [];
+    try {
+      const messages = JSON.parse(savedMessages);
+      return Array.isArray(messages) ? messages : [];
+    } catch (error) {
+      console.error('Error loading chat messages from localStorage:', error);
+      return [];
+    }
+  }, [savedMessages]);
+  const [updatedMessages, setUpdatedMessages] = useState<ChatMessage[] | null>(null);
+  const chatMessages = updatedMessages ?? initialMessages;
   const [isLoading, setIsLoading] = useState<boolean>(false);
+
+  const setChatMessages = useCallback<GlobalStateContextType['setChatMessages']>((messages) => {
+    setUpdatedMessages(previous =>
+      typeof messages === 'function' ? messages(previous ?? initialMessages) : messages
+    );
+  }, [initialMessages]);
 
   // Add a new message to the chat
   const addChatMessage = (message: ChatMessage) => {
@@ -31,34 +50,18 @@ export const GlobalStateProvider = ({ children }: { children: ReactNode }) => {
     setChatMessages([]);
   };
 
-  // Load chat messages from localStorage on mount
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const savedMessages = localStorage.getItem('chatMessages');
-        if (savedMessages) {
-          const messages = JSON.parse(savedMessages);
-          setChatMessages(messages);
-        }
-      } catch (error) {
-        console.error('Error loading chat messages from localStorage:', error);
+    if (updatedMessages === null) return;
+    try {
+      if (updatedMessages.length > 0) {
+        localStorage.setItem('chatMessages', JSON.stringify(updatedMessages));
+      } else {
+        localStorage.removeItem('chatMessages');
       }
+    } catch (error) {
+      console.error('Error saving chat messages to localStorage:', error);
     }
-  }, []);
-
-  // Save chat messages to localStorage when they change
-  useEffect(() => {
-    if (typeof window !== 'undefined' && chatMessages.length > 0) {
-      try {
-        localStorage.setItem('chatMessages', JSON.stringify(chatMessages));
-      } catch (error) {
-        console.error('Error saving chat messages to localStorage:', error);
-      }
-    } else if (typeof window !== 'undefined' && chatMessages.length === 0) {
-      // Clear localStorage when no messages
-      localStorage.removeItem('chatMessages');
-    }
-  }, [chatMessages]);
+  }, [updatedMessages]);
 
   const value: GlobalStateContextType = {
     chatMessages,

@@ -1,8 +1,9 @@
 "use client";
+import { useLocalStorageValue } from "@/app/hooks/useLocalStorageValue";
 import { API_URL } from "@/config/config";
 
 import React, { useEffect } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 
 import QuizForm from "@/app/component/quiz";
 import { Quiz } from "@/app/interface";
@@ -13,22 +14,15 @@ import { useSearchParams } from "next/navigation";
 import Chatbot from "@/app/component/chatbot";
 
 const PageFormCategory = () => {
+  const router = useRouter();
   const { name } = useParams();
   const { phase } = useParams();
   const { id } = useParams();
-  const [babyId, setBabyId] = React.useState<string | null>(null);
-  const [token, setToken] = React.useState<string | null>(null);
+  const searchParams = useSearchParams();
+  const babyId = searchParams.get("babyid");
+  const token = useLocalStorageValue("token");
   const param = useParams();
   const [showChat, setShowChat] = React.useState<boolean>(false);
-  const searchParams = useSearchParams();
-
-  // Extract babyId and token safely in useEffect
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      setBabyId(searchParams.get("babyid"));
-      setToken(localStorage.getItem("token"));
-    }
-  }, [searchParams]);
 
   // Decode the name parameter
   const getDecodedName = (name: string | undefined) => {
@@ -52,7 +46,7 @@ const PageFormCategory = () => {
   // const [quiz, setQuiz] = React.useState<Quiz[]>();
   const [quizHistoryData, setQuizHistoryData] = React.useState<Quiz[]>();
 
-  const fetchQuizArray = async (
+  const fetchQuizArray = React.useCallback(async (
     token: string,
     phase: number,
     category: number
@@ -76,7 +70,7 @@ const PageFormCategory = () => {
             confirmButtonColor: "#B36868",
           });
           if (typeof window !== "undefined") {
-            window.location.href = "/auth/login";
+            router.replace("/auth/login");
           }
         }
         throw new Error(`Failed to fetch quiz data: ${response.status}`);
@@ -92,7 +86,7 @@ const PageFormCategory = () => {
       }
       throw error;
     }
-  };
+  }, [router]);
 
   const [loading, setLoading] = React.useState(true);
 
@@ -107,7 +101,7 @@ const PageFormCategory = () => {
           confirmButtonText: "OK",
         });
         if (typeof window !== "undefined") {
-          window.location.href = "/auth/login";
+          router.replace("/auth/login");
         }
         return;
       }
@@ -126,20 +120,13 @@ const PageFormCategory = () => {
       setLoading(false);
     };
 
-    // Only fetch data when we have token and it's not null
-    if (token !== null) {
-      if (token) {
-        fetchData();
-      } else {
-        // Token is empty string, redirect to login
-        setLoading(false);
-        if (typeof window !== "undefined") {
-          window.location.href = "/auth/login";
-        }
-      }
+    if (token === undefined) return;
+    if (!token) {
+      router.replace("/auth/login");
+      return;
     }
-    // If token is null, we're still waiting for it to load
-  }, [token, param.phase, param.category]);
+    void fetchData();
+  }, [token, param.phase, param.category, fetchQuizArray, router]);
 
   if (loading) {
     return (
@@ -206,6 +193,7 @@ const PageFormCategory = () => {
             <div className="w-[1312px] max-xl:w-[770px] max-sm:w-[324px] flex flex-col gap-[10px]">
               {quizHistoryData && babyId && (
                 <QuizForm
+                  key={`${babyId}/${name}/${phase}/${param.category}/${id}`}
                   props={quizHistoryData}
                   navigate={`${name}/${phase}/1`}
                   history={quizHistoryData ?? []}

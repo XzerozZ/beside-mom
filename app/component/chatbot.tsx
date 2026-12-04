@@ -48,71 +48,60 @@ const Chatbot: React.FC<ChatbotProps> = ({ showChat, setShowChat }) => {
     }
   }, [chatMessages, scrollToBottom]);
 
-  // Initialize chat with default messages
-  const initializeChat = React.useCallback(() => {
-    if (!isInitialized && chatMessages.length === 0) {
-      const time = getCurrentTime();
-      setChatMessages([
-        {
-          id: 1,
-          response: "สวัสดีค่ะ ยินดีต้อนรับสู่ระบบแชทของพยาบาล",
-          sender: "nurse",
-          sent_at: time,
-        },
-        {
-          id: 2,
-          response: "มีอะไรให้พยาบาลช่วยเหลือไหมคะ?",
-          sender: "nurse",
-          sent_at: time,
-        },
-      ]);
-      setIsInitialized(true);
-    }
-  }, [isInitialized, chatMessages.length, getCurrentTime, setChatMessages]);
-
-  // Fetch existing chat messages
-  const fetchChatHistory = React.useCallback(async () => {
-    try {
-      const token = localStorage.getItem("token");
-      if (!token) return;
-
-      const response = await fetch(`${API_URL}/user/chat`, {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        if (
-          data.result &&
-          Array.isArray(data.result) &&
-          data.result.length > 0
-        ) {
-          setChatMessages(data.result);
-          setIsInitialized(true);
-        } else {
-          initializeChat();
-        }
-      } else {
-        initializeChat();
-      }
-    } catch (error) {
-      console.error("Failed to fetch chat history:", error);
-      initializeChat();
-    }
-  }, [initializeChat, setChatMessages]);
-
-  // Initialize chat when component opens
   React.useEffect(() => {
-    if (showChat && !isInitialized) {
-      fetchChatHistory();
-    }
-  }, [showChat, isInitialized, fetchChatHistory]);
+    if (!showChat || isInitialized) return;
+    const token = localStorage.getItem("token");
+    if (!token) return;
+
+    let active = true;
+    const fetchHistory = async (): Promise<ChatMessage[]> => {
+      try {
+        const response = await fetch(`${API_URL}/user/chat`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (response.ok) {
+          const data = await response.json();
+          if (Array.isArray(data.result)) return data.result;
+        }
+      } catch (error) {
+        console.error("Failed to fetch chat history:", error);
+      }
+      return [];
+    };
+
+    void fetchHistory().then((history) => {
+      if (!active || localStorage.getItem("token") !== token) return;
+      if (history.length > 0) {
+        setChatMessages(history);
+      } else {
+        const time = getCurrentTime();
+        setChatMessages((previous) => previous.length > 0 ? previous : [
+          {
+            id: 1,
+            response: "สวัสดีค่ะ ยินดีต้อนรับสู่ระบบแชทของพยาบาล",
+            sender: "nurse",
+            sent_at: time,
+          },
+          {
+            id: 2,
+            response: "มีอะไรให้พยาบาลช่วยเหลือไหมคะ?",
+            sender: "nurse",
+            sent_at: time,
+          },
+        ]);
+      }
+      setIsInitialized(true);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [showChat, isInitialized, getCurrentTime, setChatMessages]);
 
   const sendMessage = React.useCallback(async () => {
     if (!newMessage.trim() || isLoading) return;
+    const token = localStorage.getItem("token");
+    if (!token) return;
 
     setIsLoading(true);
     const messageText = newMessage.trim();
@@ -141,11 +130,6 @@ const Chatbot: React.FC<ChatbotProps> = ({ showChat, setShowChat }) => {
     addChatMessage(loadingMessage);
 
     try {
-      const token = localStorage.getItem("token");
-      if (!token) {
-        throw new Error("No authentication token");
-      }
-
       const formData = new FormData();
       formData.append("message", messageText);
 
@@ -158,6 +142,7 @@ const Chatbot: React.FC<ChatbotProps> = ({ showChat, setShowChat }) => {
       });
 
       const responseData = await response.json();
+      if (localStorage.getItem("token") !== token) return;
 
       // Remove loading message and add actual nurse response
       const nurseMessage: ChatMessage = {
@@ -174,6 +159,7 @@ const Chatbot: React.FC<ChatbotProps> = ({ showChat, setShowChat }) => {
         prev.filter((msg) => msg.id !== loadingMessage.id).concat(nurseMessage)
       );
     } catch (error) {
+      if (localStorage.getItem("token") !== token) return;
       console.error("Error sending message:", error);
 
       // Replace loading message with fallback response
@@ -192,7 +178,7 @@ const Chatbot: React.FC<ChatbotProps> = ({ showChat, setShowChat }) => {
           .concat(fallbackMessage)
       );
     } finally {
-      setIsLoading(false);
+      if (localStorage.getItem("token") === token) setIsLoading(false);
     }
   }, [
     newMessage,
